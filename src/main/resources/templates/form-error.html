@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="pl" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Błąd formularza · SSH Gateway</title><link rel="stylesheet" th:href="@{/gateway.css}">
+</head>
+<body class="centered">
+<main class="panel standalone">
+    <h1>Nie zapisano zmian</h1>
+    <p class="error" role="alert" th:text="${message}"></p>
+    <a class="button" th:href="@{/}">Wróć do panelu</a>
+</main>
+</body>
+</html>

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="pl" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SSH Gateway</title>
+    <link rel="stylesheet" th:href="@{/gateway.css}">
+</head>
+<body>
+<div class="shell">
+    <aside class="sidebar">
+        <a class="brand" th:href="@{/}"><span class="mark" aria-hidden="true">&gt;_</span> SSH Gateway</a>
+        <nav aria-label="Panel administracyjny">
+            <a th:href="@{/(page='profiles')}" th:attr="aria-current=${page == 'profiles' ? 'page' : null}">Profile agentów</a>
+            <a th:href="@{/(page='hosts')}" th:attr="aria-current=${page == 'hosts' ? 'page' : null}">Serwery SSH</a>
+            <a th:href="@{/(page='files')}" th:attr="aria-current=${page == 'files' ? 'page' : null}">Sejf plików</a>
+            <a th:href="@{/(page='audit')}" th:attr="aria-current=${page == 'audit' ? 'page' : null}">Historia operacji</a>
+        </nav>
+        <form class="logout" method="post" th:action="@{/logout}"><button type="submit" class="quiet">Wyloguj</button></form>
+    </aside>
+    <main>
+        <p th:if="${notice}" th:text="${notice}" class="notice" role="status"></p>
+
+        <th:block th:if="${page == 'profiles'}">
+            <header class="page-head"><h1>Profile agentów</h1><p>Zarządzaj akcjami, które agenci mogą wykonać, i tokenami dostępu.</p></header>
+            <section class="panel">
+                <h2>Nowy profil</h2>
+                <form class="inline" method="post" th:action="@{/admin/profiles}">
+                    <label>Nazwa profilu<input name="name" maxlength="80" placeholder="np. Utrzymanie aplikacji" required></label>
+                    <button>Dodaj profil</button>
+                </form>
+            </section>
+            <p class="empty" th:if="${profiles.isEmpty()}">Po dodaniu profilu przypisz mu serwer, skonfiguruj akcję i wydaj token.</p>
+            <section class="panel profile" th:each="profile : ${profiles}" th:with="profileActions=${actions[profile.id]}">
+                <header class="section-head">
+                    <h2 th:text="${profile.name}"></h2>
+                    <details>
+                        <summary>Ustawienia profilu</summary>
+                        <form class="inline inset" method="post" th:action="@{/admin/profiles/{id}/rename(id=${profile.id})}">
+                            <label>Nazwa<input name="name" th:value="${profile.name}" maxlength="80" required></label>
+                            <button>Zmień nazwę</button>
+                        </form>
+                        <details class="inset">
+                            <summary>Usuwanie profilu</summary>
+                            <p>Usunięcie profilu usunie jego akcje i cofnie wszystkie tokeny.</p>
+                            <form method="post" th:action="@{/admin/delete/profile/{id}(id=${profile.id})}">
+                                <button class="danger">Usuń profil</button>
+                            </form>
+                        </details>
+                    </details>
+                </header>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Akcja</th><th>Serwer</th><th>Konfiguracja</th><th>Opcje</th></tr></thead>
+                        <tbody>
+                        <tr th:each="action : ${profileActions}">
+                            <td th:text="${action.name}"></td>
+                            <td th:text="${action.hostName}"></td>
+                            <td th:switch="${action.kind}">
+                                <code th:case="'command'" th:text="${action.command}"></code>
+                                <span th:case="'upload'"><span th:text="${action.fileName}"></span> → <code th:text="${action.remotePath}"></code></span>
+                            </td>
+                            <td><form method="post" th:action="@{/admin/delete/action/{id}(id=${action.id})}"><button class="quiet">Usuń akcję</button></form></td>
+                        </tr>
+                        <tr th:if="${profileActions == null}"><td colspan="4" class="muted">Brak akcji w tym profilu.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="hint" th:if="${hosts.isEmpty()}">Dodaj <a th:href="@{/(page='hosts')}">serwer SSH</a>, aby skonfigurować akcję.</p>
+                <div class="action-forms" th:unless="${hosts.isEmpty()}">
+                    <details>
+                        <summary>Dodaj polecenie SSH</summary>
+                        <form class="form-grid inset" method="post" th:action="@{/admin/actions}">
+                            <input type="hidden" name="profileId" th:value="${profile.id}">
+                            <input type="hidden" name="kind" value="command">
+                            <label>Nazwa akcji<input name="name" maxlength="80" placeholder="np. Sprawdź status aplikacji" required></label>
+                            <label>Serwer<select name="hostId" required><option th:each="host : ${hosts}" th:value="${host.id}" th:text="${host.name}"></option></select></label>
+                            <label class="wide">Polecenie<input name="command" maxlength="4096" class="mono" placeholder="systemctl is-active moj-app.service" required></label>
+                            <div><button>Zapisz polecenie</button></div>
+                        </form>
+                    </details>
+                    <details>
+                        <summary>Dodaj wysyłkę SFTP</summary>
+                        <p class="hint" th:if="${files.isEmpty()}">Najpierw dodaj plik do <a th:href="@{/(page='files')}">sejfu</a>.</p>
+                        <form th:unless="${files.isEmpty()}" class="form-grid inset" method="post" th:action="@{/admin/actions}">
+                            <input type="hidden" name="profileId" th:value="${profile.id}">
+                            <input type="hidden" name="kind" value="upload">
+                            <label>Nazwa akcji<input name="name" maxlength="80" placeholder="np. Wgraj certyfikat TLS" required></label>
+                            <label>Serwer<select name="hostId" required><option th:each="host : ${hosts}" th:value="${host.id}" th:text="${host.name}"></option></select></label>
+                            <label>Plik z sejfu<select name="fileId" required><option th:each="file : ${files}" th:value="${file.id}" th:text="${file.name}"></option></select></label>
+                            <label>Ścieżka docelowa<input name="remotePath" maxlength="1024" class="mono" placeholder="/srv/app/tls/cert.pem" required></label>
+                            <div><button>Zapisz wysyłkę</button></div>
+                        </form>
+                    </details>
+                </div>
+                <details class="token-form">
+                    <summary>Wydaj token dla agenta</summary>
+                    <form class="form-grid inset" method="post" th:action="@{/admin/tokens}">
+                        <input type="hidden" name="profileId" th:value="${profile.id}">
+                        <label>Nazwa tokenu<input name="name" maxlength="80" placeholder="np. Codex na laptopie" required></label>
+                        <label>Ważność w godzinach<input type="number" name="hours" min="1" max="720" value="24" required></label>
+                        <div><button>Wydaj token</button></div>
+                    </form>
+                </details>
+            </section>
+            <section class="panel" th:unless="${tokens.isEmpty()}">
+                <h2>Ostatnie tokeny</h2>
+                <div class="table-wrap"><table>
+                    <thead><tr><th>Token</th><th>Profil</th><th>Wygasa (UTC)</th><th>Stan</th><th>Opcje</th></tr></thead>
+                    <tbody><tr th:each="token : ${tokens}">
+                        <td th:text="${token.name}"></td><td th:text="${token.profileName}"></td>
+                        <td class="mono" th:text="${token.expires}"></td><td th:text="${token.state}"></td>
+                        <td><form th:if="${token.state == 'Aktywny'}" method="post" th:action="@{/admin/tokens/{id}/revoke(id=${token.id})}"><button class="quiet">Cofnij</button></form></td>
+                    </tr></tbody>
+                </table></div>
+            </section>
+        </th:block>
+
+        <th:block th:if="${page == 'hosts'}">
+            <header class="page-head"><h1>Serwery SSH</h1><p>Każdy wpis wiąże konto SSH z odciskiem klucza hosta.</p></header>
+            <section class="panel">
+                <h2>Dodaj serwer</h2>
+                <form class="form-grid" method="post" th:action="@{/admin/hosts}" autocomplete="off">
+                    <label>Nazwa<input name="name" maxlength="80" placeholder="np. VPS produkcyjny" required></label>
+                    <label>Adres hosta<input name="address" placeholder="vps.example.com" class="mono" required></label>
+                    <label>Port<input type="number" name="port" min="1" max="65535" value="22" required></label>
+                    <label>Użytkownik SSH<input name="username" placeholder="deploy" required></label>
+                    <label class="wide">Odcisk klucza hosta (SHA256)<input name="fingerprint" class="mono" placeholder="SHA256:…" required></label>
+                    <label>Typ uwierzytelniania<select name="authType"><option value="password">Hasło</option><option value="key">Klucz prywatny</option></select></label>
+                    <label>Hasło SSH<input name="password" maxlength="1024" type="password" autocomplete="new-password"></label>
+                    <label class="wide">Klucz prywatny OpenSSH lub PEM<textarea name="privateKey" rows="3" maxlength="65536" spellcheck="false"></textarea></label>
+                    <label>Fraza klucza, jeśli wymagana<input name="passphrase" type="password" maxlength="1024" autocomplete="new-password"></label>
+                    <div><button>Zapisz serwer</button></div>
+                </form>
+            </section>
+            <p class="empty" th:if="${hosts.isEmpty()}">Brak zapisanych serwerów SSH.</p>
+            <section class="panel" th:each="host : ${hosts}">
+                <h2 th:text="${host.name}"></h2>
+                <p class="hint mono" th:text="|${host.username}@${host.address}:${host.port}|"></p>
+                <p class="hint mono" th:text="${host.fingerprint}"></p>
+                <details><summary>Podmień dane logowania</summary>
+                    <form method="post" class="form-grid inset" th:action="@{/admin/hosts/{id}/rotate(id=${host.id})}" autocomplete="off">
+                        <label class="wide" th:if="${host.authType == 'password'}">Nowe hasło SSH<input name="credential" type="password" maxlength="1024" autocomplete="new-password" required></label>
+                        <label class="wide" th:if="${host.authType == 'key'}">Nowy klucz prywatny<textarea name="credential" rows="3" maxlength="65536" spellcheck="false" required></textarea></label>
+                        <label th:if="${host.authType == 'key'}">Fraza klucza, jeśli wymagana<input type="password" name="passphrase" maxlength="1024" autocomplete="new-password"></label>
+                        <div class="wide"><button>Zapisz dane logowania</button></div>
+                    </form>
+                </details>
+                <details><summary>Usuwanie serwera</summary><form class="inset" method="post" th:action="@{/admin/delete/host/{id}(id=${host.id})}"><button class="danger">Usuń serwer</button></form></details>
+            </section>
+        </th:block>
+
+        <th:block th:if="${page == 'files'}">
+            <header class="page-head"><h1>Sejf plików</h1><p>Przechowuj certyfikaty i inne pliki do wysłania przez SFTP. Limit pliku to 2 MiB.</p></header>
+            <section class="panel">
+                <h2>Dodaj plik</h2>
+                <form class="form-grid" method="post" enctype="multipart/form-data" th:action="@{/admin/files}">
+                    <label>Nazwa w sejfie<input name="name" maxlength="80" placeholder="np. Certyfikat aplikacji" required></label>
+                    <label>Plik<input type="file" name="content" required></label>
+                    <div><button>Zapisz w sejfie</button></div>
+                </form>
+            </section>
+            <p class="empty" th:if="${files.isEmpty()}">Brak plików w sejfie.</p>
+            <section class="panel" th:each="file : ${files}">
+                <h2 th:text="${file.name}"></h2>
+                <details><summary>Podmień zawartość pliku</summary>
+                    <form class="inline inset" method="post" enctype="multipart/form-data" th:action="@{/admin/files}">
+                        <input type="hidden" name="id" th:value="${file.id}">
+                        <label>Nowy plik<input type="file" name="content" required></label>
+                        <button>Podmień plik</button>
+                    </form>
+                </details>
+                <details><summary>Usuwanie pliku</summary><form class="inset" method="post" th:action="@{/admin/delete/file/{id}(id=${file.id})}"><button class="danger">Usuń plik</button></form></details>
+            </section>
+        </th:block>
+
+        <th:block th:if="${page == 'audit'}">
+            <header class="page-head"><h1>Historia operacji</h1><p>Do 100 000 operacji, po 100 na stronę.</p></header>
+            <p class="empty" th:if="${audit.isEmpty()}">Brak operacji na tej stronie.</p>
+            <section class="panel table-wrap" th:unless="${audit.isEmpty()}">
+                <table>
+                    <thead><tr><th>Czas (UTC)</th><th>Profil</th><th>Token</th><th>Akcja</th><th>Stan</th></tr></thead>
+                    <tbody><tr th:each="entry : ${audit}">
+                        <td class="mono" th:text="${entry.time}"></td><td th:text="${entry.profileName}"></td>
+                        <td th:text="${entry.tokenName}"></td>
+                        <td><span th:text="${entry.actionName}"></span>
+                            <details th:if="${entry.command != null}">
+                                <summary>Polecenie SSH</summary>
+                                <pre th:text="${entry.command}"></pre>
+                            </details>
+                        </td>
+                        <td th:text="${entry.status}"></td>
+                    </tr></tbody>
+                </table>
+            </section>
+        </th:block>
+        <nav th:if="${page == 'audit' and (auditPage > 1 or hasOlderAudit)}" aria-label="Strony historii">
+            <a th:if="${auditPage > 1}" th:href="@{/(page='audit',auditPage=${auditPage - 1})}">Nowsze</a>
+            <span th:text="|Strona ${auditPage}|"></span>
+            <a th:if="${hasOlderAudit}" th:href="@{/(page='audit',auditPage=${auditPage + 1})}">Starsze</a>
+        </nav>
+    </main>
+</div>
+</body>
+</html>

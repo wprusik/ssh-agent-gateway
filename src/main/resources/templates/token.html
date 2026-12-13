@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pl" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Nowy token · SSH Gateway</title><link rel="stylesheet" th:href="@{/gateway.css}">
+</head>
+<body class="centered">
+<main class="panel standalone">
+    <h1>Token gotowy</h1>
+    <p>Wartość jest widoczna jednorazowo. Ustaw ją w środowisku agenta jako <code>SSH_GATEWAY_TOKEN</code>.</p>
+    <label>Token profilu<input class="mono token-value" readonly th:value="${token}" autocomplete="off" spellcheck="false"></label>
+    <a class="button" th:href="@{/}">Wróć do profili</a>
+</main>
+</body>
+</html>

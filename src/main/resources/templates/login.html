@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pl" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Logowanie · SSH Gateway</title><link rel="stylesheet" th:href="@{/gateway.css}">
+</head>
+<body class="centered">
+<main class="panel standalone">
+    <div class="brand"><span class="mark" aria-hidden="true">&gt;_</span> SSH Gateway</div>
+    <h1>Zaloguj się</h1>
+    <p class="error" th:if="${param.error}" role="alert">Nieprawidłowa nazwa użytkownika lub hasło.</p>
+    <p class="notice" th:if="${param.logout}" role="status">Wylogowano.</p>
+    <form class="stack" method="post" th:action="@{/login}">
+        <label>Użytkownik<input name="username" autocomplete="username" required autofocus></label>
+        <label>Hasło<input name="password" type="password" autocomplete="current-password" required></label>
+        <button>Zaloguj</button>
+    </form>
+</main>
+</body>
+</html>

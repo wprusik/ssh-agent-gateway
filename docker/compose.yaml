@@ -1,0 +1,20 @@
+name: ssh-agent-gateway
+
+services:
+  gateway:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    environment:
+      GATEWAY_ADMIN_USER: "${GATEWAY_ADMIN_USER:-admin}"
+      GATEWAY_ADMIN_PASSWORD: "${GATEWAY_ADMIN_PASSWORD:?Ustaw haslo administratora}"
+      GATEWAY_MASTER_KEY: "${GATEWAY_MASTER_KEY:?Ustaw klucz sejfu}"
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    user: "${GATEWAY_UID:-10001}:${GATEWAY_GID:-10001}"
+    volumes:
+      - type: bind
+        source: ../data
+        target: /app/data
+        bind:
+          create_host_path: false
